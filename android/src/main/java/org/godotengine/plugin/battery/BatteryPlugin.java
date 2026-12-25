@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
+import android.view.View;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -32,7 +33,10 @@ public class BatteryPlugin extends GodotPlugin {
 	/** A larger current reading is in microamps, because hardly any phone battery takes or gives more than 20 A. */
 	private static final long MAX_MILLIAMPS = 20_000;
 
+	// Scripts start and stop monitoring on Godot's thread, but the app closes on the main thread, while scripts may
+	// still run. So every method that uses these two fields is synchronized.
 	private BroadcastReceiver receiver;
+	private boolean closing;
 
 	// What this phone's current readings have shown so far. Volatile, because get_battery() runs on Godot's thread and
 	// the receiver on the main thread.
@@ -65,11 +69,14 @@ public class BatteryPlugin extends GodotPlugin {
 		return read(context, context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
 	}
 
-	/** Starts emitting battery_changed whenever Android reports a change. */
+	/**
+	 * Starts emitting battery_changed whenever Android reports a change. Does nothing once the app is closing, because
+	 * nothing would unregister the receiver any more.
+	 */
 	@UsedByGodot
-	public void start_monitoring() {
+	public synchronized void start_monitoring() {
 		Context context = context();
-		if (context == null || receiver != null) {
+		if (closing || context == null || receiver != null) {
 			return;
 		}
 		receiver = new BroadcastReceiver() {
@@ -82,7 +89,7 @@ public class BatteryPlugin extends GodotPlugin {
 	}
 
 	@UsedByGodot
-	public void stop_monitoring() {
+	public synchronized void stop_monitoring() {
 		Context context = context();
 		if (context != null && receiver != null) {
 			context.unregisterReceiver(receiver);
@@ -91,7 +98,14 @@ public class BatteryPlugin extends GodotPlugin {
 	}
 
 	@Override
-	public void onMainDestroy() {
+	public synchronized View onMainCreate(Activity activity) {
+		closing = false;
+		return super.onMainCreate(activity);
+	}
+
+	@Override
+	public synchronized void onMainDestroy() {
+		closing = true;
 		stop_monitoring();
 	}
 

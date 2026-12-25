@@ -14,8 +14,17 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.BatteryManager;
+
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.godotengine.godot.Dictionary;
 import org.junit.jupiter.api.Test;
@@ -43,6 +52,72 @@ public class BatteryPluginTest {
 			assertEquals(BATTERY_CHANGED_SIGNAL, signalName);
 			lastInfo = (Dictionary) signalArgs[0];
 		}
+	}
+
+	/** Keeps track of its receivers. Like Android's, it throws when a receiver to unregister isn't registered. */
+	private static class FakeContext extends ContextWrapper {
+		private final Set<BroadcastReceiver> receivers = ConcurrentHashMap.newKeySet();
+		/** Runs once, at the start of the next call. */
+		private final AtomicReference<Runnable> insideNextCall = new AtomicReference<>();
+
+		FakeContext() {
+			super(null);
+		}
+
+		private void enter() {
+			Runnable inside = insideNextCall.getAndSet(null);
+			if (inside != null) {
+				inside.run();
+			}
+		}
+
+		@Override
+		public Intent registerReceiver(BroadcastReceiver receiver, IntentFilter filter) {
+			enter();
+			receivers.add(receiver);
+			return null;
+		}
+
+		@Override
+		public void unregisterReceiver(BroadcastReceiver receiver) {
+			enter();
+			if (!receivers.remove(receiver)) {
+				throw new IllegalArgumentException("Receiver not registered");
+			}
+		}
+	}
+
+	private static TestPlugin pluginIn(Context context) {
+		Activity activity = mock(Activity.class);
+		when(activity.getApplicationContext()).thenReturn(context);
+		return new TestPlugin(activity);
+	}
+
+	/**
+	 * Runs both calls in threads of their own, the second one while the first one is held inside its call to the
+	 * context. Fails if one of them throws.
+	 */
+	private static void overlap(FakeContext context, Runnable first, Runnable second) throws Exception {
+		CompletableFuture<Void> inside = new CompletableFuture<>();
+		CompletableFuture<Void> goOn = new CompletableFuture<>();
+		context.insideNextCall.set(() -> {
+			inside.complete(null);
+			goOn.join();
+		});
+		FutureTask<Void> firstCall = new FutureTask<>(first, null);
+		new Thread(firstCall).start();
+		inside.get(5, TimeUnit.SECONDS);
+
+		FutureTask<Void> secondCall = new FutureTask<>(second, null);
+		Thread secondThread = new Thread(secondCall);
+		secondThread.start();
+		// It has got as far as it can when it waits for the first call or has ended.
+		while (Set.of(Thread.State.NEW, Thread.State.RUNNABLE).contains(secondThread.getState())) {
+			Thread.sleep(1);
+		}
+		goOn.complete(null);
+		firstCall.get(5, TimeUnit.SECONDS);
+		secondCall.get(5, TimeUnit.SECONDS);
 	}
 
 	@Test
@@ -123,5 +198,66 @@ public class BatteryPluginTest {
 		assertEquals(15, plugin.get_battery().get("current_ma"));
 		receiver.getValue().onReceive(context, new Intent());
 		assertEquals(12, plugin.lastInfo.get("current_ma"));
+	}
+
+	@Test
+	public void monitoringStartsAgainAfterAStop() {
+		FakeContext context = new FakeContext();
+		TestPlugin plugin = pluginIn(context);
+		plugin.start_monitoring();
+		plugin.stop_monitoring();
+		plugin.start_monitoring();
+		assertEquals(1, context.receivers.size());
+	}
+
+	@Test
+	public void monitoringStaysOffAfterTheAppHasClosed() {
+		FakeContext context = new FakeContext();
+		TestPlugin plugin = pluginIn(context);
+		plugin.start_monitoring();
+		plugin.onMainDestroy();
+		assertEquals(0, context.receivers.size());
+		// Scripts still run for a moment.
+		plugin.start_monitoring();
+		assertEquals(0, context.receivers.size());
+
+		plugin.onMainCreate(plugin.getActivity());
+		plugin.start_monitoring();
+		assertEquals(1, context.receivers.size());
+	}
+
+	@Test
+	public void appClosesWhileMonitoringStarts() throws Exception {
+		FakeContext context = new FakeContext();
+		TestPlugin plugin = pluginIn(context);
+		overlap(context, plugin::start_monitoring, plugin::onMainDestroy);
+		assertEquals(0, context.receivers.size());
+	}
+
+	@Test
+	public void appClosesWhileMonitoringStops() throws Exception {
+		FakeContext context = new FakeContext();
+		TestPlugin plugin = pluginIn(context);
+		plugin.start_monitoring();
+		overlap(context, plugin::stop_monitoring, plugin::onMainDestroy);
+		assertEquals(0, context.receivers.size());
+	}
+
+	@Test
+	public void monitoringStopsWhileTheAppCloses() throws Exception {
+		FakeContext context = new FakeContext();
+		TestPlugin plugin = pluginIn(context);
+		plugin.start_monitoring();
+		overlap(context, plugin::onMainDestroy, plugin::stop_monitoring);
+		assertEquals(0, context.receivers.size());
+	}
+
+	@Test
+	public void monitoringStartsWhileTheAppCloses() throws Exception {
+		FakeContext context = new FakeContext();
+		TestPlugin plugin = pluginIn(context);
+		plugin.start_monitoring();
+		overlap(context, plugin::onMainDestroy, plugin::start_monitoring);
+		assertEquals(0, context.receivers.size());
 	}
 }
