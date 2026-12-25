@@ -96,14 +96,16 @@ func test_start_monitoring_calls_native_plugin() -> void:
 
 func test_stop_monitoring_calls_native_plugin() -> void:
 	await _add_node()
+	_node.start_monitoring()
 	_node.stop_monitoring()
-	assert_eq(_fake.calls, PackedStringArray(["stop_monitoring"]))
+	assert_eq(_fake.calls, PackedStringArray(["start_monitoring", "stop_monitoring"]))
 
 
 func test_battery_changed_relays_native_info() -> void:
 	var __received: Array[Dictionary] = []
 	_node.battery_changed.connect(func(a_info: Dictionary) -> void: __received.append(a_info))
 	await _add_node()
+	_node.start_monitoring()
 	_fake.battery_changed.emit(IOS_CHARGING_INFO)
 	assert_eq(__received.size(), 1, "battery_changed must be emitted once")
 	if __received.size() == 1:
@@ -114,6 +116,7 @@ func test_battery_changed_relays_each_change_in_order() -> void:
 	var __received: Array[Dictionary] = []
 	_node.battery_changed.connect(func(a_info: Dictionary) -> void: __received.append(a_info))
 	await _add_node()
+	_node.start_monitoring()
 	_fake.battery_changed.emit(IOS_CHARGING_INFO)
 	_fake.battery_changed.emit(IOS_UNPLUGGED_INFO)
 	assert_eq(__received.size(), 2, "battery_changed must be emitted for each change")
