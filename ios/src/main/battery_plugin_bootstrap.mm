@@ -20,8 +20,8 @@
 BatteryPlugin *battery_plugin;
 
 void battery_plugin_init() {
-	os_log_debug(battery_log, "BatteryPlugin: Initializing plugin at timestamp: %f",
-			[[NSDate date] timeIntervalSince1970]);
+	os_log_debug(
+			battery_log, "BatteryPlugin: Initializing plugin at timestamp: %f", [[NSDate date] timeIntervalSince1970]);
 
 	battery_plugin = memnew(BatteryPlugin);
 	Engine::get_singleton()->add_singleton(Engine::Singleton("BatteryPlugin", battery_plugin));

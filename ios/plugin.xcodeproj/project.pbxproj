@@ -11,6 +11,11 @@
 		0721C6C12F82639B00A9BA75 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0721C6C02F82639B00A9BA75 /* XCTest.framework */; platformFilter = ios; };
 		0721C6D22F82700000A9BA75 /* BatteryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0721C6D02F82700000A9BA75 /* BatteryTests.swift */; };
 		0721C6D32F82700000A9BA75 /* BatteryLoggerTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0721C6D12F82700000A9BA75 /* BatteryLoggerTests.mm */; };
+		0B47700A2FE9000000B47700 /* BatteryPluginTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0B4770012FE9000000B47700 /* BatteryPluginTests.mm */; };
+		0B47700B2FE9000000B47700 /* BatteryInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4770022FE9000000B47700 /* BatteryInfoTests.swift */; };
+		0B47700C2FE9000000B47700 /* SystemBatteryDeviceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4770032FE9000000B47700 /* SystemBatteryDeviceTests.swift */; };
+		0B47700D2FE9000000B47700 /* BatteryPluginBootstrapTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0B4770042FE9000000B47700 /* BatteryPluginBootstrapTests.mm */; };
+		0B47700E2FE9000000B47700 /* FakeBatteryDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4770052FE9000000B47700 /* FakeBatteryDevice.swift */; };
 		077F161C2FE7A01F00FFFBA5 /* battery_logger.mm in Sources */ = {isa = PBXBuildFile; fileRef = 077F16142FE7A01F00FFFBA5 /* battery_logger.mm */; };
 		077F161D2FE7A01F00FFFBA5 /* battery_plugin.mm in Sources */ = {isa = PBXBuildFile; fileRef = 077F16162FE7A01F00FFFBA5 /* battery_plugin.mm */; };
 		077F161E2FE7A01F00FFFBA5 /* battery_plugin_bootstrap.mm in Sources */ = {isa = PBXBuildFile; fileRef = 077F16182FE7A01F00FFFBA5 /* battery_plugin_bootstrap.mm */; };
@@ -35,6 +40,11 @@
 		0721C6C02F82639B00A9BA75 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = Platforms/iPhoneOS.platform/Developer/Library/Frameworks/XCTest.framework; sourceTree = DEVELOPER_DIR; };
 		0721C6D02F82700000A9BA75 /* BatteryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryTests.swift; sourceTree = "<group>"; };
 		0721C6D12F82700000A9BA75 /* BatteryLoggerTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = BatteryLoggerTests.mm; sourceTree = "<group>"; };
+		0B4770012FE9000000B47700 /* BatteryPluginTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = BatteryPluginTests.mm; sourceTree = "<group>"; };
+		0B4770022FE9000000B47700 /* BatteryInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryInfoTests.swift; sourceTree = "<group>"; };
+		0B4770032FE9000000B47700 /* SystemBatteryDeviceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemBatteryDeviceTests.swift; sourceTree = "<group>"; };
+		0B4770042FE9000000B47700 /* BatteryPluginBootstrapTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = BatteryPluginBootstrapTests.mm; sourceTree = "<group>"; };
+		0B4770052FE9000000B47700 /* FakeBatteryDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeBatteryDevice.swift; sourceTree = "<group>"; };
 		077F16132FE7A01F00FFFBA5 /* battery_logger.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = battery_logger.h; sourceTree = "<group>"; };
 		077F16142FE7A01F00FFFBA5 /* battery_logger.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = battery_logger.mm; sourceTree = "<group>"; };
 		077F16152FE7A01F00FFFBA5 /* battery_plugin.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = battery_plugin.h; sourceTree = "<group>"; };
@@ -73,6 +83,7 @@
 			children = (
 				07A134672FE7735400F7EB07 /* BatteryTestFixtures.h */,
 				07A134682FE7735400F7EB07 /* BatteryTestFixtures.mm */,
+				0B4770052FE9000000B47700 /* FakeBatteryDevice.swift */,
 			);
 			path = fixtures;
 			sourceTree = "<group>";
@@ -82,6 +93,10 @@
 			children = (
 				0721C6D02F82700000A9BA75 /* BatteryTests.swift */,
 				0721C6D12F82700000A9BA75 /* BatteryLoggerTests.mm */,
+				0B4770012FE9000000B47700 /* BatteryPluginTests.mm */,
+				0B4770022FE9000000B47700 /* BatteryInfoTests.swift */,
+				0B4770032FE9000000B47700 /* SystemBatteryDeviceTests.swift */,
+				0B4770042FE9000000B47700 /* BatteryPluginBootstrapTests.mm */,
 			);
 			path = unit;
 			sourceTree = "<group>";
@@ -238,6 +253,11 @@
 			files = (
 				0721C6D22F82700000A9BA75 /* BatteryTests.swift in Sources */,
 				0721C6D32F82700000A9BA75 /* BatteryLoggerTests.mm in Sources */,
+				0B47700A2FE9000000B47700 /* BatteryPluginTests.mm in Sources */,
+				0B47700B2FE9000000B47700 /* BatteryInfoTests.swift in Sources */,
+				0B47700C2FE9000000B47700 /* SystemBatteryDeviceTests.swift in Sources */,
+				0B47700D2FE9000000B47700 /* BatteryPluginBootstrapTests.mm in Sources */,
+				0B47700E2FE9000000B47700 /* FakeBatteryDevice.swift in Sources */,
 				07A134692FE7735400F7EB07 /* BatteryTestFixtures.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

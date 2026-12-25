@@ -12,8 +12,7 @@
 
 @class Battery;
 
-extern const String TEMPLATE_READY_SIGNAL;
-// TODO: Declare all signals
+extern const String BATTERY_CHANGED_SIGNAL;
 
 // Notes for plugin authors targeting Godot 4.8+:
 // - GDCLASS types are no longer copy-assignable (the macro deletes operator=).
@@ -27,13 +26,26 @@ class BatteryPlugin : public Object {
 private:
 	static BatteryPlugin *instance; // Singleton instance
 
+	Battery *battery;
+
 	static void _bind_methods();
 
 public:
-	Array get_battery();
-	// TODO: Declare all methods
+	Dictionary get_battery();
+	void start_monitoring();
+	void stop_monitoring();
 
+	// Converts a dictionary from Battery to a Godot Dictionary with its keys in sorted order.
+	// NSNumber values become bool, int or float; entries with other values or with keys that are
+	// not strings are left out.
+	static Dictionary to_godot_dictionary(NSDictionary *p_info);
+
+	// Reads the device battery.
 	BatteryPlugin();
+
+	// Uses the given Battery, so tests can give it a fake device.
+	explicit BatteryPlugin(Battery *p_battery);
+
 	~BatteryPlugin();
 };
 
