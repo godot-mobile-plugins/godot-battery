@@ -87,6 +87,7 @@ func _ready() -> void:
 
 Notes on behaviour:
 - A node only gets `battery_changed` while it's in the scene tree. Taking it out pauses monitoring until it's back, and freeing it stops monitoring.
+- On a computer there is no native plugin, so `get_battery()` is empty and `battery_changed` never comes. In a project that runs from the editor, each node logs a warning about that once per method. In an exported build, every call logs an error.
 - `battery_changed` can arrive more than once with the same values, so compare with the last one if that matters.
 - Right after plugging in or out, `voltage_mv` and `current_ma` can lag for a moment before they settle.
 - Tested with Godot 4.8 on one Android device, a Samsung phone (Android 15): level, voltage, charging state, plug type and change events matched Android's own battery data, on battery and while charging. The iOS version is tested only in the simulator so far.
