@@ -59,6 +59,13 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 	[super tearDown];
 }
 
+/// Starts monitoring and forgets the first reading, for tests about what comes after it.
+- (void)startMonitoringAndSkipFirstReading {
+	_plugin->call("start_monitoring");
+	[BatteryTestFixtures flushDeferredCalls];
+	emitted_infos->clear();
+}
+
 - (void)postNotification:(NSNotificationName)name {
 	[_notificationCenter postNotificationName:name object:nil];
 }
@@ -139,8 +146,19 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 	XCTAssertTrue(_battery.isMonitoring);
 }
 
-- (void)test_stateNotification_emitsBatteryChangedOnNextFlush {
+- (void)test_startMonitoring_emitsCurrentReadingOnNextFlush {
 	_plugin->call("start_monitoring");
+
+	XCTAssertEqual(emitted_infos->size(), 0, @"battery_changed must be emitted deferred, from the main loop");
+	[BatteryTestFixtures flushDeferredCalls];
+	XCTAssertEqual(emitted_infos->size(), 1, @"Android also sends the current reading when monitoring starts");
+	if (emitted_infos->size() == 1) {
+		XCTAssertTrue(godot_dictionaries_equal((*emitted_infos)[0], _plugin->get_battery()));
+	}
+}
+
+- (void)test_stateNotification_emitsBatteryChangedOnNextFlush {
+	[self startMonitoringAndSkipFirstReading];
 
 	[self postNotification:UIDeviceBatteryStateDidChangeNotification];
 
@@ -153,7 +171,7 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 }
 
 - (void)test_levelNotification_emitsCurrentReading {
-	_plugin->call("start_monitoring");
+	[self startMonitoringAndSkipFirstReading];
 	_device.level = 0.41f;
 
 	[self postNotification:UIDeviceBatteryLevelDidChangeNotification];
@@ -166,7 +184,7 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 }
 
 - (void)test_eachNotification_emitsBatteryChanged {
-	_plugin->call("start_monitoring");
+	[self startMonitoringAndSkipFirstReading];
 
 	[self postNotification:UIDeviceBatteryLevelDidChangeNotification];
 	[self postNotification:UIDeviceBatteryStateDidChangeNotification];
@@ -183,7 +201,7 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 }
 
 - (void)test_stopMonitoring_stopsBatteryChanged {
-	_plugin->call("start_monitoring");
+	[self startMonitoringAndSkipFirstReading];
 
 	_plugin->call("stop_monitoring");
 	[self postNotification:UIDeviceBatteryLevelDidChangeNotification];
@@ -196,7 +214,7 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 // -- Lifecycle -----------------------------------------------------------------
 
 - (void)test_destructor_stopsMonitoring {
-	_plugin->call("start_monitoring");
+	[self startMonitoringAndSkipFirstReading];
 
 	memdelete(_plugin);
 	_plugin = nullptr;

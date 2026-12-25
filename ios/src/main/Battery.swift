@@ -64,8 +64,8 @@ import UIKit
 	/// `current_ma` is never reported: iOS has no public API for the current.
 	@objc public static let unknownCurrent = -1
 
-	/// While monitoring, called on the main thread with `getBattery()`'s dictionary after each
-	/// battery level or state notification.
+	/// While monitoring, called on the main thread with `getBattery()`'s dictionary: once when
+	/// monitoring starts, then after each battery level or state notification.
 	@objc public var onBatteryChanged: ((_ info: [String: Any]) -> Void)?
 
 	@objc public var isMonitoring: Bool { !observers.isEmpty }
@@ -94,18 +94,22 @@ import UIKit
 		return Battery.info(level: device.level, state: device.state)
 	}
 
-	/// Starts calling `onBatteryChanged` when the battery level or state changes. Does nothing
-	/// while already monitoring.
+	/// Starts calling `onBatteryChanged`: first with the current reading, as on Android, then when
+	/// the battery level or state changes. Does nothing while already monitoring.
 	@objc public func startMonitoring() {
 		guard observers.isEmpty else { return }
 
+		// Before adding the observers: UIKit can post a state notification while monitoring is being
+		// turned on, which would repeat the first reading.
 		enableMonitoring()
 		observers = [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification]
 			.map { name in
 				notificationCenter.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
-					self?.batteryDidChange()
+					self?.reportBattery()
 				}
 			}
+
+		reportBattery()
 	}
 
 	/// Stops calling `onBatteryChanged`. Leaves battery monitoring on, because it is app-wide and
@@ -144,15 +148,15 @@ import UIKit
 		}
 	}
 
-	private func batteryDidChange() {
+	private func reportBattery() {
 		guard Thread.isMainThread else {
 			DispatchQueue.main.async { [weak self] in
-				self?.batteryDidChange()
+				self?.reportBattery()
 			}
 			return
 		}
 
-		// Monitoring may have stopped while the notification waited for the main thread.
+		// Monitoring may have stopped while the call waited for the main thread.
 		guard isMonitoring else { return }
 
 		onBatteryChanged?(getBattery())
