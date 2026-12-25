@@ -87,13 +87,13 @@ func _ready() -> void:
 <a name="signals"></a>
 
 ## <img src="../addon/src/main/icon.png" width="20"> Signals
-- `battery_changed(info: Dictionary)`: after `start_monitoring()`, whenever the device reports a change. iOS reports level changes no more than once a minute, so the signal comes less often than on Android
+- `battery_changed(info: Dictionary)`: while this node is monitoring, whenever the device reports a change. iOS reports level changes no more than once a minute, so the signal comes less often than on Android
 
 <a name="methods"></a>
 
 ## <img src="../addon/src/main/icon.png" width="20"> Methods
 - `get_battery() -> Dictionary`: empty on platforms without the plugin
-- `start_monitoring()` / `stop_monitoring()`
+- `start_monitoring()` / `stop_monitoring()`: turn `battery_changed` on and off for this node only. Other `Battery` nodes aren't affected
 
 | Key | Meaning | iOS |
 |---|---|---|
@@ -104,6 +104,7 @@ func _ready() -> void:
 | `current_ma` | milliamps without sign, -1 when not reported: usually charging when `plugged`, drain when not. Small currents can be wrong at first, see the notes below | always -1: iOS has no public API for it |
 
 Notes on behaviour:
+- A node only gets `battery_changed` while it's in the scene tree. Taking it out pauses monitoring until it's back, and freeing it stops monitoring.
 - `battery_changed` can arrive more than once with the same values, so compare with the last one if that matters.
 - Right after plugging in or out, `voltage_mv` and `current_ma` can lag for a moment before they settle.
 - Tested with Godot 4.8 on one Android device, a Samsung phone (Android 15): level, voltage, charging state, plug type and change events matched Android's own battery data, on battery and while charging. The iOS version is tested only in the simulator so far.
