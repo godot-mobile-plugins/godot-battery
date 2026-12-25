@@ -101,12 +101,13 @@ func _ready() -> void:
 | `plugged` | true while a charger or dock is connected (also when full) | true while charging or full |
 | `plug_type` | 0 none, 1 wall charger, 2 USB, 4 wireless, 8 dock | 0 when unplugged, -1 when plugged in: iOS doesn't say into what |
 | `voltage_mv` | millivolts, 0 when unknown. Approximate: treat as a hint, not a measure of charge | always 0: iOS has no public API for it |
-| `current_ma` | milliamps without sign, -1 when not reported: charging when `plugged`, drain when not. Some devices report unusual units | always -1: iOS has no public API for it |
+| `current_ma` | milliamps without sign, -1 when not reported: usually charging when `plugged`, drain when not. Some devices report unusual units | always -1: iOS has no public API for it |
 
 Notes on behaviour:
 - `battery_changed` can arrive more than once with the same values, so compare with the last one if that matters.
 - Right after plugging in or out, `voltage_mv` and `current_ma` can lag for a moment before they settle.
-- Targets Godot 4.8. Tested on a device so far only on one Samsung phone (Android 15), with an earlier build made for Godot 4.7.2; a device test of the 4.8 build is still to do. The iOS version is tested only in the simulator so far.
+- Tested with Godot 4.8 on one Android device, a Samsung phone (Android 15): level, voltage, charging state, plug type and change events matched Android's own battery data, on battery and while charging. The iOS version is tested only in the simulator so far.
+- On Android, `current_ma` has no sign. `plugged` usually tells which way the current flows, but a device can still drain while plugged in, for example with a weak charger.
 
 <a name="platform-specific-notes"></a>
 
