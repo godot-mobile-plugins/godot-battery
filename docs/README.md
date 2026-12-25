@@ -87,7 +87,7 @@ func _ready() -> void:
 <a name="signals"></a>
 
 ## <img src="../addon/src/main/icon.png" width="20"> Signals
-- `battery_changed(info: Dictionary)`: while this node is monitoring, whenever the device reports a change. iOS reports level changes no more than once a minute, so the signal comes less often than on Android
+- `battery_changed(info: Dictionary)`: while this node is monitoring. The first one comes right after `start_monitoring()` with the current state, then one whenever the device reports a change. iOS reports level changes no more than once a minute, so the signal comes less often than on Android
 
 <a name="methods"></a>
 

@@ -6,8 +6,8 @@
 @icon("icon.png")
 class_name Battery extends Node
 
-## Emitted while this node is monitoring (see [method start_monitoring]), whenever the device reports a battery change.
-## iOS reports level changes no more than once a minute.
+## Emitted while this node is monitoring (see [method start_monitoring]): first with the current state, then whenever
+## the device reports a battery change. iOS reports level changes no more than once a minute.
 signal battery_changed(info: Dictionary)
 
 const PLUGIN_SINGLETON_NAME: String = "@pluginName@"
@@ -58,8 +58,8 @@ func get_battery() -> Dictionary:
 	return {}
 
 
-## Makes this node emit [signal battery_changed] until [method stop_monitoring] is called. Other Battery nodes aren't
-## affected. While the node is outside the scene tree, monitoring is paused.
+## Makes this node emit [signal battery_changed], starting with the current state, until [method stop_monitoring] is
+## called. Other Battery nodes aren't affected. While the node is outside the scene tree, monitoring is paused.
 func start_monitoring() -> void:
 	_monitoring = true
 	_start_listening()
@@ -78,7 +78,7 @@ func _start_listening() -> void:
 	if _listeners.size() == 1:
 		_plugin_singleton.start_monitoring()
 	else:
-		# Android sends a first reading only when the native plugin starts, so later nodes have to get their own.
+		# The native plugin sends a first reading only when it starts, so later nodes have to get their own.
 		_send_first_reading.call_deferred()
 
 

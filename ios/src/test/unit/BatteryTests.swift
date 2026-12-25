@@ -38,19 +38,31 @@ final class BatteryTests: XCTestCase {
 
 	// MARK: - Helpers
 
+	/// Starts monitoring and forgets the first reading, for tests about what comes after it.
+	private func startMonitoringAndSkipFirstReading() {
+		sut.startMonitoring()
+		received.removeAll()
+	}
+
 	private func post(_ name: Notification.Name) {
 		notificationCenter.post(name: name, object: nil)
 	}
 
-	/// Posts from a background thread and returns once posted, without running the main queue.
+	/// Runs `work` on a background thread and waits for it, without running the main queue.
+	private func runOnBackgroundThread(_ work: @escaping () -> Void) {
+		let done = DispatchSemaphore(value: 0)
+		DispatchQueue.global().async {
+			work()
+			done.signal()
+		}
+		done.wait()
+	}
+
 	private func postFromBackgroundThread(_ name: Notification.Name) {
 		let center: NotificationCenter = notificationCenter
-		let posted = DispatchSemaphore(value: 0)
-		DispatchQueue.global().async {
+		runOnBackgroundThread {
 			center.post(name: name, object: nil)
-			posted.signal()
 		}
-		posted.wait()
 	}
 
 	/// Runs what is already queued on the main queue.
@@ -131,8 +143,55 @@ final class BatteryTests: XCTestCase {
 		XCTAssertTrue(sut.isMonitoring)
 	}
 
-	func test_levelNotification_callsOnBatteryChangedWithReading() {
+	func test_startMonitoring_callsOnBatteryChangedWithCurrentReading() {
+		device.level = 0.42
+		device.state = .charging
+
 		sut.startMonitoring()
+
+		XCTAssertEqual(received.count, 1, "Android also sends the current reading when monitoring starts")
+		XCTAssertEqual(
+			received.first.map { $0 as NSDictionary },
+			Battery.info(level: 0.42, state: .charging) as NSDictionary
+		)
+	}
+
+	func test_startMonitoring_whenMonitoringIsOn_sendsFirstReading() {
+		_ = sut.getBattery()
+
+		sut.startMonitoring()
+
+		XCTAssertEqual(received.count, 1)
+	}
+
+	func test_startMonitoring_whenTurningOnMonitoringPostsNotification_sendsFirstReadingOnce() {
+		device.onMonitoringTurnedOn = { [weak self] in
+			self?.post(UIDevice.batteryStateDidChangeNotification)
+		}
+
+		sut.startMonitoring()
+
+		XCTAssertEqual(received.count, 1, "UIKit can post a notification while monitoring is being turned on")
+	}
+
+	func test_startMonitoring_fromBackgroundThread_sendsFirstReadingOnMainThread() {
+		var calledOnMainThread: [Bool] = []
+		sut.onBatteryChanged = { _ in
+			calledOnMainThread.append(Thread.isMainThread)
+		}
+		let battery: Battery = sut
+
+		runOnBackgroundThread {
+			battery.startMonitoring()
+		}
+
+		XCTAssertTrue(calledOnMainThread.isEmpty, "The call must wait for the main thread")
+		drainMainQueue()
+		XCTAssertEqual(calledOnMainThread, [true])
+	}
+
+	func test_levelNotification_callsOnBatteryChangedWithReading() {
+		startMonitoringAndSkipFirstReading()
 		device.level = 0.42
 
 		post(UIDevice.batteryLevelDidChangeNotification)
@@ -142,7 +201,7 @@ final class BatteryTests: XCTestCase {
 	}
 
 	func test_stateNotification_callsOnBatteryChangedWithReading() {
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 		device.state = .charging
 
 		post(UIDevice.batteryStateDidChangeNotification)
@@ -153,7 +212,7 @@ final class BatteryTests: XCTestCase {
 	}
 
 	func test_eachNotification_callsOnBatteryChanged() {
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 
 		post(UIDevice.batteryLevelDidChangeNotification)
 		post(UIDevice.batteryStateDidChangeNotification)
@@ -163,15 +222,22 @@ final class BatteryTests: XCTestCase {
 	}
 
 	func test_notificationWithSender_callsOnBatteryChanged() {
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 
 		notificationCenter.post(name: UIDevice.batteryLevelDidChangeNotification, object: UIDevice.current)
 
 		XCTAssertEqual(received.count, 1, "UIKit posts battery notifications with UIDevice.current as the sender")
 	}
 
-	func test_startMonitoring_twice_callsOncePerNotification() {
+	func test_startMonitoring_twice_sendsFirstReadingOnce() {
 		sut.startMonitoring()
+		sut.startMonitoring()
+
+		XCTAssertEqual(received.count, 1)
+	}
+
+	func test_startMonitoring_twice_callsOncePerNotification() {
+		startMonitoringAndSkipFirstReading()
 		sut.startMonitoring()
 
 		post(UIDevice.batteryLevelDidChangeNotification)
@@ -180,7 +246,7 @@ final class BatteryTests: XCTestCase {
 	}
 
 	func test_otherNotification_doesNotCallOnBatteryChanged() {
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 
 		post(UIDevice.orientationDidChangeNotification)
 
@@ -188,7 +254,7 @@ final class BatteryTests: XCTestCase {
 	}
 
 	func test_notificationOnOtherCenter_doesNotCallOnBatteryChanged() {
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 
 		NotificationCenter().post(name: UIDevice.batteryLevelDidChangeNotification, object: nil)
 
@@ -236,7 +302,7 @@ final class BatteryTests: XCTestCase {
 	}
 
 	func test_stopMonitoring_stopsCallingOnBatteryChanged() {
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 
 		sut.stopMonitoring()
 		post(UIDevice.batteryLevelDidChangeNotification)
@@ -261,7 +327,7 @@ final class BatteryTests: XCTestCase {
 	}
 
 	func test_stopMonitoring_whileNotificationWaitsForMainThread_dropsIt() {
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 		postFromBackgroundThread(UIDevice.batteryLevelDidChangeNotification)
 
 		sut.stopMonitoring()
@@ -270,11 +336,21 @@ final class BatteryTests: XCTestCase {
 		XCTAssertTrue(received.isEmpty)
 	}
 
+	func test_startMonitoring_afterStopMonitoring_sendsFirstReadingAgain() {
+		sut.startMonitoring()
+		sut.stopMonitoring()
+		device.level = 0.42
+
+		sut.startMonitoring()
+
+		XCTAssertEqual(received.map { $0[Battery.percentKey] as? Int }, [50, 42])
+	}
+
 	func test_startMonitoring_afterStopMonitoring_callsOnBatteryChangedAgain() {
 		sut.startMonitoring()
 		sut.stopMonitoring()
 
-		sut.startMonitoring()
+		startMonitoringAndSkipFirstReading()
 		post(UIDevice.batteryLevelDidChangeNotification)
 
 		XCTAssertTrue(sut.isMonitoring)
@@ -288,6 +364,7 @@ final class BatteryTests: XCTestCase {
 		var battery: Battery? = Battery(device: device, notificationCenter: notificationCenter)
 		battery?.onBatteryChanged = { _ in calls += 1 }
 		battery?.startMonitoring()
+		calls = 0
 		weak var released = battery
 
 		battery = nil
@@ -302,6 +379,7 @@ final class BatteryTests: XCTestCase {
 		var battery: Battery? = Battery(device: device, notificationCenter: notificationCenter)
 		battery?.onBatteryChanged = { _ in calls += 1 }
 		battery?.startMonitoring()
+		calls = 0
 		postFromBackgroundThread(UIDevice.batteryLevelDidChangeNotification)
 
 		battery = nil
