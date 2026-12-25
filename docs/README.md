@@ -101,13 +101,15 @@ func _ready() -> void:
 | `plugged` | true while a charger or dock is connected (also when full) | true while charging or full |
 | `plug_type` | 0 none, 1 wall charger, 2 USB, 4 wireless, 8 dock | 0 when unplugged, -1 when plugged in: iOS doesn't say into what |
 | `voltage_mv` | millivolts, 0 when unknown. Approximate: treat as a hint, not a measure of charge | always 0: iOS has no public API for it |
-| `current_ma` | milliamps without sign, -1 when not reported: usually charging when `plugged`, drain when not. Some devices report unusual units | always -1: iOS has no public API for it |
+| `current_ma` | milliamps without sign, -1 when not reported: usually charging when `plugged`, drain when not. Small currents can be wrong at first, see the notes below | always -1: iOS has no public API for it |
 
 Notes on behaviour:
 - `battery_changed` can arrive more than once with the same values, so compare with the last one if that matters.
 - Right after plugging in or out, `voltage_mv` and `current_ma` can lag for a moment before they settle.
 - Tested with Godot 4.8 on one Android device, a Samsung phone (Android 15): level, voltage, charging state, plug type and change events matched Android's own battery data, on battery and while charging. The iOS version is tested only in the simulator so far.
 - On Android, `current_ma` has no sign. `plugged` usually tells which way the current flows, but a device can still drain while plugged in, for example with a weak charger.
+- On Android, currents up to 20 mA can come out 1,000 times too high until the plugin has seen a larger one. Android documents microamps, but some phones report milliamps, and a small reading doesn't show which. So a game that starts on a full phone that's still plugged in may first get 15000 for 15 mA.
+- On Android, `current_ma` is -1 instead of 0 until the phone has reported another value, because Android can also return 0 when it fails to read the current.
 
 <a name="platform-specific-notes"></a>
 
