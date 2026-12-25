@@ -7,10 +7,13 @@ package org.godotengine.plugin.battery;
 import static android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW;
 import static android.os.BatteryManager.EXTRA_LEVEL;
 import static android.os.BatteryManager.EXTRA_PLUGGED;
+import static android.os.BatteryManager.EXTRA_PRESENT;
 import static android.os.BatteryManager.EXTRA_SCALE;
+import static android.os.BatteryManager.EXTRA_STATUS;
 import static android.os.BatteryManager.EXTRA_VOLTAGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -44,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedConstruction;
+import org.mockito.stubbing.Answer;
 
 public class BatteryPluginTest {
 
@@ -135,10 +139,11 @@ public class BatteryPluginTest {
 	}
 
 	/** A battery state with these values. Android's own Intent keeps nothing in a unit test. */
-	private static Intent battery(Map<String, Integer> extras) {
+	private static Intent battery(Map<String, Object> extras) {
+		Answer<Object> valueOrDefault = call -> extras.getOrDefault(call.<String>getArgument(0), call.getArgument(1));
 		Intent intent = mock(Intent.class);
-		when(intent.getIntExtra(any(), anyInt()))
-				.thenAnswer(call -> extras.getOrDefault(call.<String>getArgument(0), call.<Integer>getArgument(1)));
+		when(intent.getIntExtra(any(), anyInt())).thenAnswer(valueOrDefault);
+		when(intent.getBooleanExtra(any(), anyBoolean())).thenAnswer(valueOrDefault);
 		return intent;
 	}
 
@@ -196,16 +201,30 @@ public class BatteryPluginTest {
 		assertEquals(Set.of("get_battery", "start_monitoring", "stop_monitoring"), methods);
 	}
 
-	/** The plug types are 0 for none, 1 for a wall charger, 2 for USB, 4 for wireless and 8 for a dock. */
+	/**
+	 * Battery.gd has names for these numbers. The statuses are 1 for unknown, 2 for charging, 3 for discharging, 4 for
+	 * not charging and 5 for full. The plug types are 0 for none, 1 for a wall charger, 2 for USB, 4 for wireless and
+	 * 8 for a dock.
+	 */
 	@ParameterizedTest
-	@CsvSource({"0, false", "1, true", "2, true", "4, true", "8, true"})
-	public void batteryWithAllValues(int plugType, boolean plugged) {
+	@CsvSource({"3, 0, false", "2, 1, true", "4, 2, true", "5, 4, true", "1, 8, true"})
+	public void batteryWithAllValues(int status, int plugType, boolean plugged) {
 		FakeContext context = new FakeContext();
-		context.battery = battery(
-				Map.of(EXTRA_LEVEL, 84, EXTRA_SCALE, 200, EXTRA_PLUGGED, plugType, EXTRA_VOLTAGE, 4123));
+		context.battery = battery(Map.of(EXTRA_LEVEL, 84, EXTRA_SCALE, 200, EXTRA_STATUS, status,
+				EXTRA_PLUGGED, plugType, EXTRA_VOLTAGE, 4123, EXTRA_PRESENT, true));
 		context.manager = managerWithCurrents(-450_000L);
-		assertEquals(Map.of("percent", 42, "plugged", plugged, "plug_type", plugType, "voltage_mv", 4123,
-				"current_ma", 450), pluginIn(context).get_battery());
+		assertEquals(Map.of("percent", 42, "status", status, "plugged", plugged, "plug_type", plugType,
+				"voltage_mv", 4123, "current_ma", 450, "present", true), pluginIn(context).get_battery());
+	}
+
+	/** What Android sends on a TV box, for example. Without "present", it would look like an empty battery. */
+	@Test
+	public void deviceWithoutABattery() {
+		FakeContext context = new FakeContext();
+		context.battery = battery(Map.of(EXTRA_LEVEL, 0, EXTRA_SCALE, 100, EXTRA_STATUS, 1, EXTRA_PLUGGED, 0,
+				EXTRA_VOLTAGE, 0, EXTRA_PRESENT, false));
+		assertEquals(Map.of("percent", 0, "status", 1, "plugged", false, "plug_type", 0, "voltage_mv", 0,
+				"current_ma", -1, "present", false), pluginIn(context).get_battery());
 	}
 
 	@Test
@@ -213,8 +232,8 @@ public class BatteryPluginTest {
 		FakeContext context = new FakeContext();
 		context.battery = battery(Map.of());
 		context.manager = null;
-		assertEquals(Map.of("percent", -1, "plugged", false, "plug_type", 0, "voltage_mv", 0, "current_ma", -1),
-				pluginIn(context).get_battery());
+		assertEquals(Map.of("percent", -1, "status", 1, "plugged", false, "plug_type", 0, "voltage_mv", 0,
+				"current_ma", -1, "present", true), pluginIn(context).get_battery());
 	}
 
 	@Test

@@ -10,6 +10,26 @@ class_name Battery extends Node
 ## the device reports a battery change. iOS reports level changes no more than once a minute.
 signal battery_changed(info: Dictionary)
 
+## What the battery is doing, as in the [code]status[/code] key of [method get_battery]. The numbers are Android's.
+enum Status {
+	UNKNOWN = 1,  ## The device doesn't say.
+	CHARGING = 2,  ## The battery is charging. iOS also says so while charging is paused.
+	DISCHARGING = 3,  ## The battery is running down.
+	NOT_CHARGING = 4,  ## Plugged in but not charging, for example because charging is paused. Never on iOS.
+	FULL = 5,  ## The battery is full.
+}
+
+## What the device is plugged into, as in the [code]plug_type[/code] key of [method get_battery]. The numbers are
+## Android's, and -1 is for iOS.
+enum PlugType {
+	UNKNOWN = -1,  ## Plugged in, but iOS doesn't say into what.
+	NONE = 0,  ## Not plugged in.
+	WALL = 1,  ## A wall charger.
+	USB = 2,  ## A USB port, for example of a computer.
+	WIRELESS = 4,  ## A wireless charger.
+	DOCK = 8,  ## A dock.
+}
+
 const PLUGIN_SINGLETON_NAME: String = "@pluginName@"
 
 # Nodes that are listening to the native plugin. They all share it, so it must stay on until the last one stops.
@@ -66,9 +86,9 @@ func _connect_signals() -> void:
 	_plugin_singleton.connect("battery_changed", _on_battery_changed)
 
 
-## Keys: percent (0..100, -1 unknown), plugged, plug_type (0 none, 1 wall, 2 USB, 4 wireless, 8 dock, -1 plugged in
-## but the type is unknown, as on iOS), voltage_mv (0 when unknown, as on iOS), current_ma (-1 when the device does not
-## report it, as on iOS). Empty when there is no native plugin.
+## Keys: percent (0..100, -1 unknown), status (see [enum Status]), plugged, plug_type (see [enum PlugType]),
+## voltage_mv (0 when unknown, as on iOS), current_ma (-1 when the device does not report it, as on iOS), present
+## (false when the device has no battery, such as a TV box). Empty when there is no native plugin.
 func get_battery() -> Dictionary:
 	if _plugin_singleton:
 		return _plugin_singleton.get_battery()

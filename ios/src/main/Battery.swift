@@ -44,13 +44,29 @@ import UIKit
 /// as the Android plugin.
 @objc public class Battery: NSObject {
 	@objc public static let percentKey = "percent"
+	@objc public static let statusKey = "status"
 	@objc public static let pluggedKey = "plugged"
 	@objc public static let plugTypeKey = "plug_type"
 	@objc public static let voltageKey = "voltage_mv"
 	@objc public static let currentKey = "current_ma"
+	@objc public static let presentKey = "present"
 
 	/// `percent` when the level is unknown, for example in the simulator.
 	@objc public static let unknownPercent = -1
+
+	/// `status` when the battery state is unknown, for example in the simulator. Every `status` is
+	/// Android's number for it.
+	@objc public static let statusUnknown = 1
+
+	/// `status` when the device is plugged in and the battery is below 100%, even if charging is
+	/// paused: iOS has no state for that, so it never reports Android's 4 (not charging).
+	@objc public static let statusCharging = 2
+
+	/// `status` when the device is unplugged.
+	@objc public static let statusDischarging = 3
+
+	/// `status` when the device is plugged in and the battery is at 100%.
+	@objc public static let statusFull = 5
 
 	/// `plug_type` when the device is unplugged.
 	@objc public static let plugTypeNone = 0
@@ -126,10 +142,13 @@ import UIKit
 
 		return [
 			percentKey: percent(of: level),
+			statusKey: status(of: state),
 			pluggedKey: plugged,
 			plugTypeKey: plugged ? plugTypeUnknown : plugTypeNone,
 			voltageKey: unknownVoltage,
-			currentKey: unknownCurrent
+			currentKey: unknownCurrent,
+			// iOS doesn't report this, but every iPhone and iPad has a battery.
+			presentKey: true
 		]
 	}
 
@@ -140,6 +159,17 @@ import UIKit
 		guard level.isFinite, level >= 0 else { return unknownPercent }
 
 		return min(100, Int((level * 100).rounded()))
+	}
+
+	/// Converts a `UIDevice` battery state to the number that Android has for it.
+	private static func status(of state: UIDevice.BatteryState) -> Int {
+		switch state {
+		case .charging: return statusCharging
+		case .unplugged: return statusDischarging
+		case .full: return statusFull
+		case .unknown: return statusUnknown
+		@unknown default: return statusUnknown
+		}
 	}
 
 	private func enableMonitoring() {

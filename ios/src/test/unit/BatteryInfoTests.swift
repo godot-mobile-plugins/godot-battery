@@ -17,10 +17,12 @@ final class BatteryInfoTests: XCTestCase {
 
 	func test_keys_matchAndroidPlugin() {
 		XCTAssertEqual(Battery.percentKey, "percent")
+		XCTAssertEqual(Battery.statusKey, "status")
 		XCTAssertEqual(Battery.pluggedKey, "plugged")
 		XCTAssertEqual(Battery.plugTypeKey, "plug_type")
 		XCTAssertEqual(Battery.voltageKey, "voltage_mv")
 		XCTAssertEqual(Battery.currentKey, "current_ma")
+		XCTAssertEqual(Battery.presentKey, "present")
 	}
 
 	func test_unknownValues_matchAndroidPlugin() {
@@ -28,6 +30,13 @@ final class BatteryInfoTests: XCTestCase {
 		XCTAssertEqual(Battery.plugTypeNone, 0, "Android reports no charger as plug_type 0")
 		XCTAssertEqual(Battery.unknownVoltage, 0, "Android's EXTRA_VOLTAGE defaults to 0")
 		XCTAssertEqual(Battery.unknownCurrent, -1, "Android reports an unreported current as -1")
+	}
+
+	func test_statuses_matchAndroidPlugin() {
+		XCTAssertEqual(Battery.statusUnknown, 1, "Android's BATTERY_STATUS_UNKNOWN is 1")
+		XCTAssertEqual(Battery.statusCharging, 2, "Android's BATTERY_STATUS_CHARGING is 2")
+		XCTAssertEqual(Battery.statusDischarging, 3, "Android's BATTERY_STATUS_DISCHARGING is 3")
+		XCTAssertEqual(Battery.statusFull, 5, "Android's BATTERY_STATUS_FULL is 5")
 	}
 
 	func test_plugTypeUnknown_isNotAnAndroidPlugType() {
@@ -80,7 +89,10 @@ final class BatteryInfoTests: XCTestCase {
 
 			XCTAssertEqual(
 				keys,
-				[Battery.percentKey, Battery.pluggedKey, Battery.plugTypeKey, Battery.voltageKey, Battery.currentKey],
+				[
+					Battery.percentKey, Battery.statusKey, Battery.pluggedKey, Battery.plugTypeKey,
+					Battery.voltageKey, Battery.currentKey, Battery.presentKey
+				],
 				"Unexpected keys for state \(state.rawValue)"
 			)
 		}
@@ -94,9 +106,10 @@ final class BatteryInfoTests: XCTestCase {
 		XCTAssertEqual(Battery.info(level: -1, state: .unknown)[Battery.percentKey] as? Int, Battery.unknownPercent)
 	}
 
-	func test_info_unplugged_isNotPlugged() {
+	func test_info_unplugged_isDischargingAndNotPlugged() {
 		let info = Battery.info(level: 0.5, state: .unplugged)
 
+		XCTAssertEqual(info[Battery.statusKey] as? Int, Battery.statusDischarging)
 		XCTAssertEqual(info[Battery.pluggedKey] as? Bool, false)
 		XCTAssertEqual(info[Battery.plugTypeKey] as? Int, Battery.plugTypeNone)
 	}
@@ -104,6 +117,7 @@ final class BatteryInfoTests: XCTestCase {
 	func test_info_charging_isPluggedIntoUnknownCharger() {
 		let info = Battery.info(level: 0.5, state: .charging)
 
+		XCTAssertEqual(info[Battery.statusKey] as? Int, Battery.statusCharging)
 		XCTAssertEqual(info[Battery.pluggedKey] as? Bool, true)
 		XCTAssertEqual(info[Battery.plugTypeKey] as? Int, Battery.plugTypeUnknown)
 	}
@@ -111,6 +125,7 @@ final class BatteryInfoTests: XCTestCase {
 	func test_info_full_isPluggedIntoUnknownCharger() {
 		let info = Battery.info(level: 1, state: .full)
 
+		XCTAssertEqual(info[Battery.statusKey] as? Int, Battery.statusFull)
 		XCTAssertEqual(info[Battery.pluggedKey] as? Bool, true, "iOS reports .full only while plugged in")
 		XCTAssertEqual(info[Battery.plugTypeKey] as? Int, Battery.plugTypeUnknown)
 	}
@@ -118,6 +133,7 @@ final class BatteryInfoTests: XCTestCase {
 	func test_info_unknownState_isNotPlugged() {
 		let info = Battery.info(level: -1, state: .unknown)
 
+		XCTAssertEqual(info[Battery.statusKey] as? Int, Battery.statusUnknown)
 		XCTAssertEqual(info[Battery.pluggedKey] as? Bool, false)
 		XCTAssertEqual(info[Battery.plugTypeKey] as? Int, Battery.plugTypeNone)
 	}
@@ -128,6 +144,7 @@ final class BatteryInfoTests: XCTestCase {
 		}
 		let info = Battery.info(level: 0.5, state: laterState)
 
+		XCTAssertEqual(info[Battery.statusKey] as? Int, Battery.statusUnknown)
 		XCTAssertEqual(info[Battery.pluggedKey] as? Bool, false)
 		XCTAssertEqual(info[Battery.plugTypeKey] as? Int, Battery.plugTypeNone)
 	}
@@ -141,14 +158,22 @@ final class BatteryInfoTests: XCTestCase {
 		}
 	}
 
+	func test_info_present_isAlwaysTrue() {
+		for state in allStates {
+			XCTAssertEqual(Battery.info(level: -1, state: state)[Battery.presentKey] as? Bool, true)
+		}
+	}
+
 	func test_info_valueTypes_matchAndroidPlugin() {
 		let info = Battery.info(level: 0.5, state: .charging)
 
 		XCTAssertTrue(info[Battery.percentKey] is Int, "percent must be an int")
+		XCTAssertTrue(info[Battery.statusKey] is Int, "status must be an int")
 		XCTAssertTrue(info[Battery.pluggedKey] is Bool, "plugged must be a bool")
 		XCTAssertTrue(info[Battery.plugTypeKey] is Int, "plug_type must be an int")
 		XCTAssertTrue(info[Battery.voltageKey] is Int, "voltage_mv must be an int")
 		XCTAssertTrue(info[Battery.currentKey] is Int, "current_ma must be an int")
+		XCTAssertTrue(info[Battery.presentKey] is Bool, "present must be a bool")
 	}
 
 	func test_info_isReachableFromObjectiveC() {
