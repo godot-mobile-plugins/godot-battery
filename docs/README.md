@@ -16,13 +16,11 @@
 
 # <img src="../addon/src/main/icon.png" width="24"> Godot Battery Plugin
 
-A Godot plugin that reads the battery on **Android**: level, whether and how the device is plugged in, voltage and current.
-
-> **Version 0.1: Android only.** There is no iOS support yet.
+A Godot plugin that reads the battery on **Android** and **iOS**: level and whether the device is plugged in, plus the charger type, voltage and current on Android.
 
 **Key Features:**
-- Battery level and charger type
-- Voltage and current (values vary by device)
+- Battery level and charging state
+- Charger type, voltage and current on Android (values vary by device)
 - A signal when the battery state changes
 - No permission needed; nothing is stored or sent
 
@@ -89,7 +87,7 @@ func _ready() -> void:
 <a name="signals"></a>
 
 ## <img src="../addon/src/main/icon.png" width="20"> Signals
-- `battery_changed(info: Dictionary)`: after `start_monitoring()`, whenever Android reports a change
+- `battery_changed(info: Dictionary)`: after `start_monitoring()`, whenever the device reports a change. iOS reports level changes no more than once a minute, so the signal comes less often than on Android
 
 <a name="methods"></a>
 
@@ -97,18 +95,18 @@ func _ready() -> void:
 - `get_battery() -> Dictionary`: empty on platforms without the plugin
 - `start_monitoring()` / `stop_monitoring()`
 
-| Key | Meaning |
-|---|---|
-| `percent` | 0..100, or -1 when unknown |
-| `plugged` | true while a charger or dock is connected (also when full) |
-| `plug_type` | 0 none, 1 wall charger, 2 USB, 4 wireless, 8 dock |
-| `voltage_mv` | millivolts, 0 when unknown. Approximate: treat as a hint, not a measure of charge |
-| `current_ma` | milliamps without sign, -1 when not reported: charging when `plugged`, drain when not. Some devices report unusual units |
+| Key | Meaning | iOS |
+|---|---|---|
+| `percent` | 0..100, or -1 when unknown | -1 in the simulator, which has no battery |
+| `plugged` | true while a charger or dock is connected (also when full) | true while charging or full |
+| `plug_type` | 0 none, 1 wall charger, 2 USB, 4 wireless, 8 dock | 0 when unplugged, -1 when plugged in: iOS doesn't say into what |
+| `voltage_mv` | millivolts, 0 when unknown. Approximate: treat as a hint, not a measure of charge | always 0: iOS has no public API for it |
+| `current_ma` | milliamps without sign, -1 when not reported: charging when `plugged`, drain when not. Some devices report unusual units | always -1: iOS has no public API for it |
 
 Notes on behaviour:
 - `battery_changed` can arrive more than once with the same values, so compare with the last one if that matters.
 - Right after plugging in or out, `voltage_mv` and `current_ma` can lag for a moment before they settle.
-- Targets Godot 4.8. Tested on a device so far only on one Samsung phone (Android 15), with an earlier build made for Godot 4.7.2; a device test of the 4.8 build is still to do.
+- Targets Godot 4.8. Tested on a device so far only on one Samsung phone (Android 15), with an earlier build made for Godot 4.7.2; a device test of the 4.8 build is still to do. The iOS version is tested only in the simulator so far.
 
 <a name="platform-specific-notes"></a>
 
@@ -125,7 +123,10 @@ Notes on behaviour:
 	- https://developer.android.com/courses
 
 ### iOS
-- Not supported yet.
+- iOS reports the battery only while battery monitoring is on. `get_battery()` and `start_monitoring()` turn it on. `stop_monitoring()` leaves it on, because the setting is app-wide and other code in the game may read the battery too.
+- `plug_type`, `voltage_mv` and `current_ma` are always unknown on iOS (see [Methods](#methods)).
+- **Troubleshooting:**
+- Logs: in Xcode's console or the Console app, filter by the subsystem `org.godotengine.plugin.battery`
 
 <br>
 
@@ -155,7 +156,7 @@ Notes on behaviour:
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-qr/main/addon/src/main/icon.png" width="20"> | [QR](https://github.com/godot-mobile-plugins/godot-qr) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-qr/releases"><img src="https://img.shields.io/github/release-date/godot-mobile-plugins/godot-qr?label=%20" /><img src="https://img.shields.io/github/v/release/godot-mobile-plugins/godot-qr?label=%20" hspace="4" /></a> | <a href="#"><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-qr/latest/total?label=latest" /><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-qr/total?label=total" hspace="4" /></a> | <a href="https://github.com/godot-mobile-plugins/godot-qr/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-qr?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-share/main/addon/src/main/icon.png" width="20"> | [Share](https://github.com/godot-mobile-plugins/godot-share) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-share/releases"><img src="https://img.shields.io/github/release-date/godot-mobile-plugins/godot-share?label=%20" /><img src="https://img.shields.io/github/v/release/godot-mobile-plugins/godot-share?label=%20" hspace="4" /></a> | <a href="#"><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-share/latest/total?label=latest" /><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-share/total?label=total" hspace="4" /></a> | <a href="https://github.com/godot-mobile-plugins/godot-share/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-share?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-vision/main/addon/src/main/icon.png" width="20"> | [Vision](https://github.com/godot-mobile-plugins/godot-vision) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-vision/releases"><img src="https://img.shields.io/github/release-date/godot-mobile-plugins/godot-vision?label=%20" /><img src="https://img.shields.io/github/v/release/godot-mobile-plugins/godot-vision?label=%20" hspace="4" /></a> | <a href="#"><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-vision/latest/total?label=latest" /><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-vision/total?label=total" hspace="4" /></a> | <a href="https://github.com/godot-mobile-plugins/godot-vision/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-vision?style=plastic&label=%20" /></a> |
-| <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-battery/main/addon/src/main/icon.png" width="20"> | [Battery](https://github.com/godot-mobile-plugins/godot-battery) | ✅ | ❌ | <a href="https://github.com/godot-mobile-plugins/godot-battery/releases"><img src="https://img.shields.io/github/release-date/godot-mobile-plugins/godot-battery?label=%20" /><img src="https://img.shields.io/github/v/release/godot-mobile-plugins/godot-battery?label=%20" hspace="4" /></a> | <a href="#"><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-battery/latest/total?label=latest" /><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-battery/total?label=total" hspace="4" /></a> | <a href="https://github.com/godot-mobile-plugins/godot-battery/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-battery?style=plastic&label=%20" /></a> |
+| <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-battery/main/addon/src/main/icon.png" width="20"> | [Battery](https://github.com/godot-mobile-plugins/godot-battery) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-battery/releases"><img src="https://img.shields.io/github/release-date/godot-mobile-plugins/godot-battery?label=%20" /><img src="https://img.shields.io/github/v/release/godot-mobile-plugins/godot-battery?label=%20" hspace="4" /></a> | <a href="#"><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-battery/latest/total?label=latest" /><img src="https://img.shields.io/github/downloads/godot-mobile-plugins/godot-battery/total?label=total" hspace="4" /></a> | <a href="https://github.com/godot-mobile-plugins/godot-battery/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-battery?style=plastic&label=%20" /></a> |
 
 <br>
 

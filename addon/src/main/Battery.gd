@@ -6,7 +6,8 @@
 @icon("icon.png")
 class_name Battery extends Node
 
-## Emitted after start_monitoring() whenever Android reports a battery change.
+## Emitted after start_monitoring() whenever the device reports a battery change. iOS reports level changes no more
+## than once a minute.
 signal battery_changed(info: Dictionary)
 
 const PLUGIN_SINGLETON_NAME: String = "@pluginName@"
@@ -36,8 +37,9 @@ func _connect_signals() -> void:
 	_plugin_singleton.connect("battery_changed", _on_battery_changed)
 
 
-## Keys: percent (0..100, -1 unknown), plugged, plug_type (0 none, 1 wall, 2 USB, 4 wireless, 8 dock), voltage_mv,
-## current_ma (-1 when the device does not report it). Empty when there is no native plugin.
+## Keys: percent (0..100, -1 unknown), plugged, plug_type (0 none, 1 wall, 2 USB, 4 wireless, 8 dock, -1 plugged in
+## but the type is unknown, as on iOS), voltage_mv (0 when unknown, as on iOS), current_ma (-1 when the device does not
+## report it, as on iOS). Empty when there is no native plugin.
 func get_battery() -> Dictionary:
 	if _plugin_singleton:
 		return _plugin_singleton.get_battery()

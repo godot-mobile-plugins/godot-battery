@@ -3,211 +3,324 @@
 //
 
 @testable import battery_plugin
+import UIKit
 import XCTest
 
 // MARK: - Battery Swift Class Tests
 
+/// Tests reading and monitoring the battery, with a fake device and a private notification center.
 final class BatteryTests: XCTestCase {
 
 	// MARK: - Lifecycle
 
+	var device: FakeBatteryDevice!
+	var notificationCenter: NotificationCenter!
 	var sut: Battery!
+	var received: [[String: Any]] = []
 
 	override func setUp() {
 		super.setUp()
-		sut = Battery()
+		device = FakeBatteryDevice(level: 0.5, state: .unplugged)
+		notificationCenter = NotificationCenter()
+		sut = Battery(device: device, notificationCenter: notificationCenter)
+		received = []
+		sut.onBatteryChanged = { [weak self] info in
+			self?.received.append(info)
+		}
 	}
 
 	override func tearDown() {
 		sut = nil
+		notificationCenter = nil
+		device = nil
 		super.tearDown()
+	}
+
+	// MARK: - Helpers
+
+	private func post(_ name: Notification.Name) {
+		notificationCenter.post(name: name, object: nil)
+	}
+
+	/// Posts from a background thread and returns once posted, without running the main queue.
+	private func postFromBackgroundThread(_ name: Notification.Name) {
+		let center: NotificationCenter = notificationCenter
+		let posted = DispatchSemaphore(value: 0)
+		DispatchQueue.global().async {
+			center.post(name: name, object: nil)
+			posted.signal()
+		}
+		posted.wait()
+	}
+
+	/// Runs what is already queued on the main queue.
+	private func drainMainQueue() {
+		let drained = expectation(description: "main queue drained")
+		DispatchQueue.main.async {
+			drained.fulfill()
+		}
+		wait(for: [drained], timeout: 1)
 	}
 
 	// MARK: - Initialization
 
-	func test_init_sut_isNotNil() {
-		XCTAssertNotNil(sut, "Battery instance should be created successfully")
+	func test_init_isNotMonitoring() {
+		XCTAssertFalse(sut.isMonitoring)
 	}
 
-	func test_init_onThisHappened_isNil() {
-		XCTAssertNil(
-			sut.onThisHappened,
-			"onThisHappened callback should be nil until explicitly assigned"
-		)
+	func test_init_leavesMonitoringOff() {
+		XCTAssertFalse(device.monitoringEnabled, "Creating a Battery must not turn on battery monitoring")
 	}
 
-	func test_init_multipleInstances_areIndependent() {
-		let second = Battery()
-		XCTAssertFalse(
-			sut === second,
-			"Each call to init should produce a distinct Battery instance"
-		)
+	func test_init_onBatteryChanged_isNil() {
+		XCTAssertNil(Battery(device: device, notificationCenter: notificationCenter).onBatteryChanged)
 	}
 
-	// MARK: - Static Keys
+	// MARK: - getBattery()
 
-	func test_isActiveKey_value() {
-		XCTAssertEqual(
-			Battery.isActiveKey,
-			"is_active",
-			"isActiveKey must match the Godot-side dictionary key exactly"
-		)
+	func test_getBattery_turnsOnMonitoring() {
+		_ = sut.getBattery()
+
+		XCTAssertTrue(device.monitoringEnabled, "iOS reports the battery only while monitoring is on")
 	}
 
-	func test_isActiveKey_isNotEmpty() {
-		XCTAssertFalse(
-			Battery.isActiveKey.isEmpty,
-			"isActiveKey must not be an empty string"
-		)
+	func test_getBattery_whenMonitoringIsOn_leavesItAlone() {
+		device.monitoringEnabled = true
+		let writes = device.monitoringEnabledWrites
+
+		_ = sut.getBattery()
+
+		XCTAssertEqual(device.monitoringEnabledWrites, writes)
 	}
 
-	// MARK: - onThisHappened Callback Assignment
-
-	func test_onThisHappened_canBeAssigned() {
-		let expectation = expectation(description: "onThisHappened callback is invoked")
-
-		sut.onThisHappened = { _ in
-			expectation.fulfill()
-		}
-
-		XCTAssertNotNil(sut.onThisHappened, "onThisHappened should be non-nil after assignment")
-		sut.onThisHappened?([:])
-
-		waitForExpectations(timeout: 1)
-	}
-
-	func test_onThisHappened_receivesCorrectInfo() {
-		let expectedKey = "event"
-		let expectedValue = "launched"
-		var receivedInfo: [String: Any]?
-
-		sut.onThisHappened = { info in
-			receivedInfo = info
-		}
-
-		sut.onThisHappened?([expectedKey: expectedValue])
-
-		XCTAssertNotNil(receivedInfo, "Callback should have been called with info dictionary")
-		XCTAssertEqual(
-			receivedInfo?[expectedKey] as? String,
-			expectedValue,
-			"Callback should forward the exact info dictionary it received"
-		)
-	}
-
-	func test_onThisHappened_receivesEmptyDictionary() {
-		var receivedInfo: [String: Any]?
-
-		sut.onThisHappened = { info in
-			receivedInfo = info
-		}
-
-		sut.onThisHappened?([:])
-
-		XCTAssertNotNil(receivedInfo)
-		XCTAssertTrue(receivedInfo?.isEmpty == true, "Callback should handle empty info dictionaries")
-	}
-
-	func test_onThisHappened_canBeCalledMultipleTimes() {
-		var callCount = 0
-
-		sut.onThisHappened = { _ in
-			callCount += 1
-		}
-
-		sut.onThisHappened?([:])
-		sut.onThisHappened?([:])
-		sut.onThisHappened?([:])
-
-		XCTAssertEqual(callCount, 3, "onThisHappened should be invocable multiple times")
-	}
-
-	func test_onThisHappened_canBeReassigned() {
-		var firstCount = 0
-		var secondCount = 0
-
-		sut.onThisHappened = { _ in firstCount += 1 }
-		sut.onThisHappened?([:])
-
-		sut.onThisHappened = { _ in secondCount += 1 }
-		sut.onThisHappened?([:])
-
-		XCTAssertEqual(firstCount, 1, "First callback should only fire once")
-		XCTAssertEqual(secondCount, 1, "Second callback should fire after reassignment")
-	}
-
-	func test_onThisHappened_canBeSetToNil() {
-		sut.onThisHappened = { _ in XCTFail("This should not be called") }
-		sut.onThisHappened = nil
-
-		XCTAssertNil(sut.onThisHappened, "onThisHappened should be nil-able after assignment")
-	}
-
-	// MARK: - Objective-C Interoperability
-
-	func test_isNSObject_subclass() {
-		XCTAssertTrue(sut is NSObject, "Battery must inherit from NSObject for ObjC bridging")
-	}
-
-	func test_isActiveKey_isObjCAccessible() {
-		// Verify the key survives an NSString round-trip (Obj-C bridge requirement)
-		let nsKey = Battery.isActiveKey as NSString
-		XCTAssertEqual(
-			nsKey as String,
-			Battery.isActiveKey,
-			"isActiveKey must be losslessly bridgeable to NSString"
-		)
-	}
-
-	func test_onThisHappened_receivesNSCompatibleDictionary() {
-		// The Obj-C bridge passes NSDictionary which Swift sees as [String: Any].
-		// Verify a value carried as AnyObject survives the round-trip.
-		let bridgedValue: AnyObject = NSNumber(value: 42)
-		var captured: [String: Any]?
-
-		sut.onThisHappened = { info in captured = info }
-		sut.onThisHappened?(["count": bridgedValue])
+	func test_getBattery_mapsDeviceReading() {
+		device.level = 0.42
+		device.state = .charging
 
 		XCTAssertEqual(
-			captured?["count"] as? Int,
-			42,
-			"Integer values from NSDictionary should be accessible after bridging"
+			sut.getBattery() as NSDictionary,
+			Battery.info(level: 0.42, state: .charging) as NSDictionary
 		)
 	}
-}
 
-// MARK: - Battery Concurrency Tests
+	func test_getBattery_readsDeviceEachTime() {
+		XCTAssertEqual(sut.getBattery()[Battery.percentKey] as? Int, 50)
 
-final class BatteryConcurrencyTests: XCTestCase {
+		device.level = 0.49
 
-	func test_onThisHappened_calledOnMainThread() {
-		let sut = Battery()
-		let expectation = expectation(description: "Callback fires on main thread")
-
-		sut.onThisHappened = { _ in
-			XCTAssertTrue(Thread.isMainThread, "UI-bound callbacks should be dispatched on the main thread")
-			expectation.fulfill()
-		}
-
-		DispatchQueue.main.async {
-			sut.onThisHappened?([:])
-		}
-
-		waitForExpectations(timeout: 1)
+		XCTAssertEqual(sut.getBattery()[Battery.percentKey] as? Int, 49)
 	}
 
-	func test_multipleInstances_doNotShareCallbackState() {
-		let first = Battery()
-		let second = Battery()
-		var firstFired = false
-		var secondFired = false
+	func test_getBattery_doesNotCallOnBatteryChanged() {
+		_ = sut.getBattery()
 
-		first.onThisHappened = { _ in firstFired = true }
-		second.onThisHappened = { _ in secondFired = true }
+		XCTAssertTrue(received.isEmpty)
+	}
 
-		first.onThisHappened?([:])
+	// MARK: - startMonitoring()
 
-		XCTAssertTrue(firstFired, "First instance callback should fire")
-		XCTAssertFalse(secondFired, "Second instance callback must not be affected by first")
+	func test_startMonitoring_turnsOnMonitoring() {
+		sut.startMonitoring()
+
+		XCTAssertTrue(device.monitoringEnabled, "iOS sends battery notifications only while monitoring is on")
+	}
+
+	func test_startMonitoring_isMonitoring() {
+		sut.startMonitoring()
+
+		XCTAssertTrue(sut.isMonitoring)
+	}
+
+	func test_levelNotification_callsOnBatteryChangedWithReading() {
+		sut.startMonitoring()
+		device.level = 0.42
+
+		post(UIDevice.batteryLevelDidChangeNotification)
+
+		XCTAssertEqual(received.count, 1)
+		XCTAssertEqual(received.first.map { $0 as NSDictionary }, sut.getBattery() as NSDictionary)
+	}
+
+	func test_stateNotification_callsOnBatteryChangedWithReading() {
+		sut.startMonitoring()
+		device.state = .charging
+
+		post(UIDevice.batteryStateDidChangeNotification)
+
+		XCTAssertEqual(received.count, 1)
+		XCTAssertEqual(received.first?[Battery.pluggedKey] as? Bool, true)
+		XCTAssertEqual(received.first?[Battery.plugTypeKey] as? Int, Battery.plugTypeUnknown)
+	}
+
+	func test_eachNotification_callsOnBatteryChanged() {
+		sut.startMonitoring()
+
+		post(UIDevice.batteryLevelDidChangeNotification)
+		post(UIDevice.batteryStateDidChangeNotification)
+		post(UIDevice.batteryLevelDidChangeNotification)
+
+		XCTAssertEqual(received.count, 3)
+	}
+
+	func test_notificationWithSender_callsOnBatteryChanged() {
+		sut.startMonitoring()
+
+		notificationCenter.post(name: UIDevice.batteryLevelDidChangeNotification, object: UIDevice.current)
+
+		XCTAssertEqual(received.count, 1, "UIKit posts battery notifications with UIDevice.current as the sender")
+	}
+
+	func test_startMonitoring_twice_callsOncePerNotification() {
+		sut.startMonitoring()
+		sut.startMonitoring()
+
+		post(UIDevice.batteryLevelDidChangeNotification)
+
+		XCTAssertEqual(received.count, 1)
+	}
+
+	func test_otherNotification_doesNotCallOnBatteryChanged() {
+		sut.startMonitoring()
+
+		post(UIDevice.orientationDidChangeNotification)
+
+		XCTAssertTrue(received.isEmpty)
+	}
+
+	func test_notificationOnOtherCenter_doesNotCallOnBatteryChanged() {
+		sut.startMonitoring()
+
+		NotificationCenter().post(name: UIDevice.batteryLevelDidChangeNotification, object: nil)
+
+		XCTAssertTrue(received.isEmpty)
+	}
+
+	func test_notificationBeforeStartMonitoring_doesNotCallOnBatteryChanged() {
+		post(UIDevice.batteryLevelDidChangeNotification)
+
+		XCTAssertTrue(received.isEmpty)
+	}
+
+	func test_notificationWithoutCallback_doesNotReadBattery() {
+		sut.onBatteryChanged = nil
+		sut.startMonitoring()
+		device.monitoringEnabled = false
+
+		post(UIDevice.batteryLevelDidChangeNotification)
+
+		XCTAssertFalse(device.monitoringEnabled, "With no callback, a notification must not read the battery")
+	}
+
+	func test_notificationFromBackgroundThread_callsOnBatteryChangedOnMainThread() {
+		sut.startMonitoring()
+		var calledOnMainThread: [Bool] = []
+		sut.onBatteryChanged = { _ in
+			calledOnMainThread.append(Thread.isMainThread)
+		}
+
+		postFromBackgroundThread(UIDevice.batteryStateDidChangeNotification)
+
+		XCTAssertTrue(calledOnMainThread.isEmpty, "The call must wait for the main thread")
+		drainMainQueue()
+		XCTAssertEqual(calledOnMainThread, [true])
+	}
+
+	// MARK: - stopMonitoring()
+
+	func test_stopMonitoring_isNotMonitoring() {
+		sut.startMonitoring()
+
+		sut.stopMonitoring()
+
+		XCTAssertFalse(sut.isMonitoring)
+	}
+
+	func test_stopMonitoring_stopsCallingOnBatteryChanged() {
+		sut.startMonitoring()
+
+		sut.stopMonitoring()
+		post(UIDevice.batteryLevelDidChangeNotification)
+		post(UIDevice.batteryStateDidChangeNotification)
+
+		XCTAssertTrue(received.isEmpty)
+	}
+
+	func test_stopMonitoring_leavesMonitoringOn() {
+		sut.startMonitoring()
+
+		sut.stopMonitoring()
+
+		XCTAssertTrue(device.monitoringEnabled, "Monitoring is app-wide, so other code may still read the battery")
+	}
+
+	func test_stopMonitoring_withoutStartMonitoring_doesNothing() {
+		sut.stopMonitoring()
+
+		XCTAssertFalse(sut.isMonitoring)
+		XCTAssertFalse(device.monitoringEnabled)
+	}
+
+	func test_stopMonitoring_whileNotificationWaitsForMainThread_dropsIt() {
+		sut.startMonitoring()
+		postFromBackgroundThread(UIDevice.batteryLevelDidChangeNotification)
+
+		sut.stopMonitoring()
+		drainMainQueue()
+
+		XCTAssertTrue(received.isEmpty)
+	}
+
+	func test_startMonitoring_afterStopMonitoring_callsOnBatteryChangedAgain() {
+		sut.startMonitoring()
+		sut.stopMonitoring()
+
+		sut.startMonitoring()
+		post(UIDevice.batteryLevelDidChangeNotification)
+
+		XCTAssertTrue(sut.isMonitoring)
+		XCTAssertEqual(received.count, 1)
+	}
+
+	// MARK: - Deinitialization
+
+	func test_deinit_stopsMonitoring() {
+		var calls = 0
+		var battery: Battery? = Battery(device: device, notificationCenter: notificationCenter)
+		battery?.onBatteryChanged = { _ in calls += 1 }
+		battery?.startMonitoring()
+		weak var released = battery
+
+		battery = nil
+		post(UIDevice.batteryLevelDidChangeNotification)
+
+		XCTAssertNil(released, "Observing notifications must not keep a Battery alive")
+		XCTAssertEqual(calls, 0)
+	}
+
+	func test_deinit_whileNotificationWaitsForMainThread_dropsIt() {
+		var calls = 0
+		var battery: Battery? = Battery(device: device, notificationCenter: notificationCenter)
+		battery?.onBatteryChanged = { _ in calls += 1 }
+		battery?.startMonitoring()
+		postFromBackgroundThread(UIDevice.batteryLevelDidChangeNotification)
+
+		battery = nil
+		drainMainQueue()
+
+		XCTAssertEqual(calls, 0)
+	}
+
+	// MARK: - System Battery
+
+	func test_defaultInit_readsSystemBattery() {
+		let wasEnabled = UIDevice.current.isBatteryMonitoringEnabled
+		defer { UIDevice.current.isBatteryMonitoringEnabled = wasEnabled }
+
+		let info = Battery().getBattery()
+
+		XCTAssertEqual(
+			info as NSDictionary,
+			Battery.info(level: UIDevice.current.batteryLevel, state: UIDevice.current.batteryState) as NSDictionary
+		)
 	}
 }

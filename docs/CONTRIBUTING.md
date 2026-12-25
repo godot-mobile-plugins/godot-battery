@@ -925,12 +925,18 @@ Place new test files under `android/src/test/java/` (or `kotlin/`) mirroring you
 
 ### iOS Unit Tests
 
-iOS tests are written with **XCTest** and live under `ios/src/test/unit/`. There are two test files:
+iOS tests are written with **XCTest** and live under `ios/src/test/unit/`, with shared fakes in `ios/src/test/fixtures/`:
 
 | File | Language | Coverage |
 |------|----------|---------|
-| `BatteryTests.swift` | Swift | `Battery` class — init, `isActiveKey`, `onThisHappened` callback, ObjC bridging, concurrency |
+| `BatteryInfoTests.swift` | Swift | `Battery.info(level:state:)` and `Battery.percent(of:)` — mapping of every battery level and state to the dictionary, keys and unknown values |
+| `BatteryTests.swift` | Swift | `Battery` class — `getBattery()`, `startMonitoring()` / `stopMonitoring()`, notifications from any thread, deinit |
+| `SystemBatteryDeviceTests.swift` | Swift | `SystemBatteryDevice` — reads and writes the `UIDevice` it wraps |
+| `BatteryPluginTests.mm` | Objective-C++ | `BatteryPlugin` singleton through ClassDB — bound methods, `battery_changed` signal emitted deferred, destructor, dictionary conversion |
+| `BatteryPluginBootstrapTests.mm` | Objective-C++ | `battery_plugin_init()` / `battery_plugin_deinit()` — singleton registration with the engine |
 | `BatteryLoggerTests.mm` | Objective-C++ | `battery_log` global — initialization, all log levels, format string handling |
+
+The Swift tests use `FakeBatteryDevice` and a private `NotificationCenter`, so they don't depend on the simulator's battery. The Objective-C++ tests start the parts of the Godot engine that a Godot `Object` needs (see `BatteryTestFixtures.h`) and run the calls queued with `call_deferred()` with `[BatteryTestFixtures flushDeferredCalls]`.
 
 The tests are compiled into the `battery_plugin_tests` Xcode test bundle target, which declares a dependency on the main `battery_plugin` static library target. The Xcode scheme used by the build system is `battery_plugin_tests`, run against the `plugin.xcodeproj/project.xcworkspace` workspace (rather than the bare `.xcodeproj`) so that SPM test dependencies resolve correctly.
 
@@ -1054,6 +1060,7 @@ addon/src/test/integration/
 │   └-- ErrorCollector.gd            # Captures engine errors so unexpected ones fail the test
 └-- tests/
     ├-- test_battery_loading.gd          # Addon files load without errors
+    ├-- test_battery_with_native.gd      # Use of the mobile plugin, through a fake singleton
     └-- test_battery_without_native.gd   # Behavior when the mobile plugin is missing
 ```
 

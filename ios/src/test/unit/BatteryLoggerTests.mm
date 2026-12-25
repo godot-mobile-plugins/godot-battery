@@ -18,8 +18,7 @@
 /// any test code, so by the time this suite executes the global is already set.
 
 - (void)test_pluginTemplateLog_isNotNil {
-	XCTAssertNotEqual(
-			battery_log, (os_log_t)NULL, @"battery_log must be initialized before any test runs");
+	XCTAssertNotEqual(battery_log, (os_log_t)NULL, @"battery_log must be initialized before any test runs");
 }
 
 - (void)test_pluginTemplateLog_isValidOSLogObject {
@@ -31,21 +30,18 @@
 
 - (void)test_pluginTemplateLog_acceptsFormatArguments {
 	XCTAssertNoThrow(
-			{
-				os_log_debug(battery_log, "BatteryLoggerTests: int=%d float=%f string=%{public}s", 42,
-						3.14, "hello");
-			},
+			{ os_log_debug(battery_log, "BatteryLoggerTests: int=%d float=%f string=%{public}s", 42, 3.14, "hello"); },
 			@"Formatted os_log writes with multiple argument types must not crash");
 }
 
 - (void)test_pluginTemplateLog_acceptsInfoLevel {
-	XCTAssertNoThrow(os_log_info(battery_log, "BatteryLoggerTests: info-level write"),
-			@"Info-level writes must not crash");
+	XCTAssertNoThrow(
+			os_log_info(battery_log, "BatteryLoggerTests: info-level write"), @"Info-level writes must not crash");
 }
 
 - (void)test_pluginTemplateLog_acceptsErrorLevel {
-	XCTAssertNoThrow(os_log_error(battery_log, "BatteryLoggerTests: error-level write"),
-			@"Error-level writes must not crash");
+	XCTAssertNoThrow(
+			os_log_error(battery_log, "BatteryLoggerTests: error-level write"), @"Error-level writes must not crash");
 }
 
 @end
