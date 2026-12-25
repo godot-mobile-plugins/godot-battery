@@ -32,7 +32,6 @@ A Godot plugin that reads the battery on **Android** and **iOS**: level and whet
 - [Signals](#signals)
 - [Methods](#methods)
 - [Platform-Specific Notes](#platform-specific-notes)
-- [Links](#links)
 - [All Plugins](#all-plugins)
 - [Credits](#credits)
 - [Contributing](#contributing)
@@ -46,29 +45,12 @@ _Before installing this plugin, make sure to uninstall any previous versions of 
 
 _If installing both Android and iOS versions of the plugin in the same project, then make sure that both versions use the same addon interface version._
 
-There are 2 ways to install the `Battery` plugin into your project:
-- Through the Godot Editor's AssetLib
-- Manually by downloading archives from Github
-
-### <img src="../addon/src/main/icon.png" width="18"> Installing via AssetLib
 Steps:
-- search for and select the `Battery` plugin in Godot Editor
-- click `Download` button
-- on the installation dialog...
-	- keep `Change Install Folder` setting pointing to your project's root directory
-	- keep `Ignore asset root` checkbox checked
-	- click `Install` button
-- enable the plugin via the `Plugins` tab of `Project->Project Settings...` menu, in the Godot Editor
-
-#### <img src="../addon/src/main/icon.png" width="16"> Installing both Android and iOS versions of the plugin in the same project
-When installing via AssetLib, the installer may display a warning that states "_[x number of]_ files conflict with your project and won't be installed." You can ignore this warning since both versions use the same addon code.
-
-### <img src="../addon/src/main/icon.png" width="18"> Installing manually
-Steps:
-- download release archive from Github
+- download the Android, iOS or Multi (both platforms) archive of the release from [GitHub](https://github.com/godot-mobile-plugins/godot-battery/releases). Version 0.1 is for Android only
 - unzip the release archive
-- copy to your Godot project's root directory
+- copy the contents of its `res` folder (`addons`, and `ios` in iOS and Multi archives) to your Godot project's root directory, merging them with any existing folders
 - enable the plugin via the `Plugins` tab of `Project->Project Settings...` menu, in the Godot Editor
+- for iOS, also enable the plugin in the export settings
 
 <a name="usage"></a>
 
@@ -131,15 +113,6 @@ Notes on behaviour:
 - `plug_type`, `voltage_mv` and `current_ma` are always unknown on iOS (see [Methods](#methods)).
 - **Troubleshooting:**
 - Logs: in Xcode's console or the Console app, filter by the subsystem `org.godotengine.plugin.battery`
-
-<br>
-
-<a name="links"></a>
-
-# <img src="../addon/src/main/icon.png" width="24"> Links
-
-- [AssetLib Entry Android](https://godotengine.org/asset-library/asset/9999)
-- [AssetLib Entry iOS](https://godotengine.org/asset-library/asset/8888)
 
 <br>
 

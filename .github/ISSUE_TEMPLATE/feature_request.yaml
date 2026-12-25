@@ -40,7 +40,7 @@ body:
       label: Plugin Version
       description: What version of the plugin are you running?
       options:
-        - '1.0'
+        - '0.1'
         - Other
       default: 0
     validations:

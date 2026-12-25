@@ -31,7 +31,7 @@ body:
       label: Steps To Reproduce
       description: Steps to reproduce the behavior.
       placeholder: |
-        1. Installed manually | Installed via AssetLib
+        1. Installed manually
         2. Called method '....'
         3. Received signal '....'
         4. Noticed ADB Logcat error '...'
@@ -43,7 +43,7 @@ body:
       label: Godot Version
       description: What version of Godot are you running?
       options:
-        - 4.8.beta4
+        - 4.8.stable
         - 4.7.stable
         - 4.6.3.stable
         - 4.6.2.stable
@@ -81,7 +81,7 @@ body:
       label: Plugin Version
       description: What version of the plugin are you running?
       options:
-        - '1.0'
+        - '0.1'
         - Other
       default: 0
     validations:
