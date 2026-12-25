@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Battery Demo"
-config/tags=PackedStringArray("android", "ios", "plugin", "template")
+config/tags=PackedStringArray("android", "battery", "ios", "plugin")
 run/main_scene="uid://daro5x6n3pd26"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/battery-android.png"
