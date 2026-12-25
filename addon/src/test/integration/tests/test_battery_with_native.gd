@@ -15,6 +15,8 @@ const IOS_CHARGING_INFO: Dictionary = {
 	"percent": 42,
 	"plug_type": -1,
 	"plugged": true,
+	"present": true,
+	"status": 2,
 	"voltage_mv": 0,
 }
 
@@ -23,6 +25,8 @@ const IOS_UNPLUGGED_INFO: Dictionary = {
 	"percent": 41,
 	"plug_type": 0,
 	"plugged": false,
+	"present": true,
+	"status": 3,
 	"voltage_mv": 0,
 }
 
@@ -88,6 +92,14 @@ func test_get_battery_returns_native_dictionary() -> void:
 	await _add_node()
 	assert_eq(_node.get_battery(), IOS_CHARGING_INFO)
 	assert_eq(_fake.calls, PackedStringArray(["get_battery"]))
+
+
+func test_statuses_have_the_numbers_of_the_native_plugins() -> void:
+	assert_eq(Battery.Status, {"UNKNOWN": 1, "CHARGING": 2, "DISCHARGING": 3, "NOT_CHARGING": 4, "FULL": 5})
+
+
+func test_plug_types_have_the_numbers_of_the_native_plugins() -> void:
+	assert_eq(Battery.PlugType, {"UNKNOWN": -1, "NONE": 0, "WALL": 1, "USB": 2, "WIRELESS": 4, "DOCK": 8})
 
 
 func test_start_monitoring_calls_native_plugin() -> void:

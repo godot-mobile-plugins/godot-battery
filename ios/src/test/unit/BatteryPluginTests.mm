@@ -104,14 +104,16 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 
 	XCTAssertEqual(result.get_type(), Variant::DICTIONARY);
 	Dictionary info = result;
-	XCTAssertEqual(info.size(), 5);
+	XCTAssertEqual(info.size(), 7);
 	XCTAssertEqual(value_of(info, "percent").get_type(), Variant::INT);
 	XCTAssertEqual((int64_t)value_of(info, "percent"), 42);
+	XCTAssertEqual((int64_t)value_of(info, "status"), 2);
 	XCTAssertEqual(value_of(info, "plugged").get_type(), Variant::BOOL);
 	XCTAssertTrue((bool)value_of(info, "plugged"));
 	XCTAssertEqual((int64_t)value_of(info, "plug_type"), -1);
 	XCTAssertEqual((int64_t)value_of(info, "voltage_mv"), 0);
 	XCTAssertEqual((int64_t)value_of(info, "current_ma"), -1);
+	XCTAssertTrue((bool)value_of(info, "present"));
 }
 
 - (void)test_getBattery_unknownBattery_returnsUnknownValues {
@@ -121,6 +123,7 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 	Dictionary info = _plugin->get_battery();
 
 	XCTAssertEqual((int64_t)value_of(info, "percent"), -1);
+	XCTAssertEqual((int64_t)value_of(info, "status"), 1);
 	XCTAssertFalse((bool)value_of(info, "plugged"));
 	XCTAssertEqual((int64_t)value_of(info, "plug_type"), 0);
 }
@@ -256,14 +259,16 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 	Dictionary info = BatteryPlugin::to_godot_dictionary([Battery infoWithLevel:0.5f
 																		  state:UIDeviceBatteryStateUnplugged]);
 
-	XCTAssertEqual(info.size(), 5);
+	XCTAssertEqual(info.size(), 7);
 	XCTAssertEqual(value_of(info, "percent").get_type(), Variant::INT);
 	XCTAssertEqual((int64_t)value_of(info, "percent"), 50);
+	XCTAssertEqual(value_of(info, "status").get_type(), Variant::INT);
 	XCTAssertEqual(value_of(info, "plugged").get_type(), Variant::BOOL);
 	XCTAssertFalse((bool)value_of(info, "plugged"));
 	XCTAssertEqual(value_of(info, "plug_type").get_type(), Variant::INT);
 	XCTAssertEqual(value_of(info, "voltage_mv").get_type(), Variant::INT);
 	XCTAssertEqual(value_of(info, "current_ma").get_type(), Variant::INT);
+	XCTAssertEqual(value_of(info, "present").get_type(), Variant::BOOL);
 }
 
 - (void)test_toGodotDictionary_booleans_becomeBool {
@@ -317,13 +322,15 @@ static Variant value_of(const Dictionary &p_dictionary, const char *p_key) {
 																		  state:UIDeviceBatteryStateCharging]);
 
 	Array keys = info.keys();
-	XCTAssertEqual(keys.size(), 5);
-	if (keys.size() == 5) {
+	XCTAssertEqual(keys.size(), 7);
+	if (keys.size() == 7) {
 		XCTAssertTrue(keys[0] == Variant("current_ma"));
 		XCTAssertTrue(keys[1] == Variant("percent"));
 		XCTAssertTrue(keys[2] == Variant("plug_type"));
 		XCTAssertTrue(keys[3] == Variant("plugged"));
-		XCTAssertTrue(keys[4] == Variant("voltage_mv"));
+		XCTAssertTrue(keys[4] == Variant("present"));
+		XCTAssertTrue(keys[5] == Variant("status"));
+		XCTAssertTrue(keys[6] == Variant("voltage_mv"));
 	}
 }
 

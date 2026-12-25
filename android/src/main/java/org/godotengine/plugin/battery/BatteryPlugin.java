@@ -122,12 +122,14 @@ public class BatteryPlugin extends GodotPlugin {
 		int plug = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
 		info.put("percent", percentOf(battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
 				battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1)));
+		info.put("status", battery.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN));
 		info.put("plugged", plug != 0);
 		info.put("plug_type", plug);
 		info.put("voltage_mv", battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0));
 		BatteryManager manager = (BatteryManager) context.getSystemService(Context.BATTERY_SERVICE);
 		info.put("current_ma", manager == null ? -1
 				: currentMaOf(manager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)));
+		info.put("present", battery.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true));
 		return info;
 	}
 
