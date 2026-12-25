@@ -16,6 +16,11 @@ const PLUGIN_SINGLETON_NAME: String = "@pluginName@"
 static var _listeners: Array[Battery] = []
 
 var _plugin_singleton: Object
+# Whether the native plugin was missing when this node looked for it. An empty _plugin_singleton doesn't tell: it's also
+# empty before the node is ready, and after Android has freed the plugin while the game quits.
+var _plugin_missing: bool = false
+# Warnings that this node has already logged, see _report_missing_plugin().
+var _logged_warnings: Array[String] = []
 # True from start_monitoring() to stop_monitoring(). The node listens only while it's also in the scene tree.
 var _monitoring: bool = false
 
@@ -36,12 +41,25 @@ func _notification(a_what: int) -> void:
 
 func _update_plugin() -> void:
 	if _plugin_singleton == null:
-		if Engine.has_singleton(PLUGIN_SINGLETON_NAME):
+		_plugin_missing = not Engine.has_singleton(PLUGIN_SINGLETON_NAME)
+		if _plugin_missing:
+			_report_missing_plugin("%s singleton not found on this platform!" % PLUGIN_SINGLETON_NAME)
+		else:
 			_plugin_singleton = Engine.get_singleton(PLUGIN_SINGLETON_NAME)
 			_connect_signals()
 			_start_listening()
-		elif not Engine.is_editor_hint():
-			GmpLogger.log_error("%s singleton not found on this platform!" % PLUGIN_SINGLETON_NAME)
+
+
+# In a project that runs from the editor, the native plugin can't be there, so its absence is only a warning. Each node
+# logs each warning once, or a game that reads the battery regularly would fill the debugger. In an exported build, it's
+# an error every time. Inside the editor, nothing is logged.
+func _report_missing_plugin(a_message: String) -> void:
+	if OS.has_feature("editor_runtime"):
+		if a_message not in _logged_warnings:
+			_logged_warnings.append(a_message)
+			GmpLogger.log_warn(a_message)
+	elif not OS.has_feature("editor"):
+		GmpLogger.log_error(a_message)
 
 
 func _connect_signals() -> void:
@@ -54,7 +72,7 @@ func _connect_signals() -> void:
 func get_battery() -> Dictionary:
 	if _plugin_singleton:
 		return _plugin_singleton.get_battery()
-	GmpLogger.log_error("%s plugin not initialized" % PLUGIN_SINGLETON_NAME)
+	_report_missing_plugin("%s plugin not initialized: get_battery() isn't available" % PLUGIN_SINGLETON_NAME)
 	return {}
 
 
@@ -63,12 +81,16 @@ func get_battery() -> Dictionary:
 func start_monitoring() -> void:
 	_monitoring = true
 	_start_listening()
+	if _plugin_missing:
+		_report_missing_plugin("%s plugin not initialized: start_monitoring() isn't available" % PLUGIN_SINGLETON_NAME)
 
 
 ## Stops [signal battery_changed] for this node only.
 func stop_monitoring() -> void:
 	_monitoring = false
 	_stop_listening()
+	if _plugin_missing:
+		_report_missing_plugin("%s plugin not initialized: stop_monitoring() isn't available" % PLUGIN_SINGLETON_NAME)
 
 
 func _start_listening() -> void:

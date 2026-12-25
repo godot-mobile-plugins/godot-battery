@@ -65,6 +65,8 @@ func after_each() -> void:
 		Engine.unregister_singleton(SINGLETON_NAME)
 	_fake.free()
 	_fake = null
+	# The native plugin was there, so a node may only warn where a test expects it.
+	expect_warning(SINGLETON_NAME, 0)
 
 
 func _add_node() -> void:
@@ -134,7 +136,7 @@ func test_application_resumed_keeps_one_connection() -> void:
 func test_application_resumed_finds_singleton_registered_later() -> void:
 	Engine.unregister_singleton(SINGLETON_NAME)
 	await _add_node()
-	expect_error("%s singleton not found on this platform!" % SINGLETON_NAME)
+	expect_warning("%s singleton not found on this platform!" % SINGLETON_NAME)
 
 	Engine.register_singleton(SINGLETON_NAME, _fake)
 	_node.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
@@ -142,6 +144,9 @@ func test_application_resumed_finds_singleton_registered_later() -> void:
 
 	assert_eq(_battery_changed_connections(), 1)
 	assert_eq(_node.get_battery(), IOS_UNPLUGGED_INFO)
+	_node.start_monitoring()
+	_node.stop_monitoring()
+	assert_eq(_fake.calls, PackedStringArray(["get_battery", "start_monitoring", "stop_monitoring"]))
 
 
 func test_freed_node_stops_listening_to_native_plugin() -> void:

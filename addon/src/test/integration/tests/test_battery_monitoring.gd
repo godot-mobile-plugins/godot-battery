@@ -62,6 +62,8 @@ func after_each() -> void:
 	if is_instance_valid(_fake):
 		_fake.free()
 	_fake = null
+	# The native plugin was there, so a node may only warn where a test expects it.
+	expect_warning(SINGLETON_NAME, 0)
 
 
 ## Creates a node that isn't in the scene tree yet and records what it emits.
@@ -225,7 +227,8 @@ func test_stop_before_ready_cancels_the_start() -> void:
 func test_start_takes_effect_when_native_plugin_is_found_on_resume() -> void:
 	Engine.unregister_singleton(SINGLETON_NAME)
 	var __node: Battery = await _add_monitoring_node()
-	expect_error("%s singleton not found on this platform!" % SINGLETON_NAME)
+	expect_warning("%s singleton not found on this platform!" % SINGLETON_NAME)
+	expect_warning("%s plugin not initialized: start_monitoring()" % SINGLETON_NAME)
 
 	Engine.register_singleton(SINGLETON_NAME, _fake)
 	__node.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
@@ -281,3 +284,13 @@ func test_node_leaves_the_tree_after_native_plugin_was_freed() -> void:
 	_fake.free()
 	__node.free()
 	assert_false(is_instance_valid(__node))
+
+
+func test_stop_after_native_plugin_was_freed_logs_nothing() -> void:
+	var __node: Battery = await _add_monitoring_node()
+	# A game that calls stop_monitoring() in _exit_tree() does this when an Android app quits.
+	Engine.unregister_singleton(SINGLETON_NAME)
+	_fake.free()
+	tree.root.remove_child(__node)
+	__node.stop_monitoring()
+	expect_warning(SINGLETON_NAME, 0)
